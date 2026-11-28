@@ -16,6 +16,9 @@ list-header: "&7&l« &e&lSH &8&l» &7SHFKey désactivé pour &e%count% &7joueur(
 list-line: "&8• &e%player%"
 list-more: "&8• &7... et &e%count% &7autre(s)"
 
+# Envoyée une seule fois à chaque joueur, la première fois que la touche lance une action. Vide : jamais.
+astuce: "&7&l« &e&lSH &8&l» &7La touche de deuxième main &8(F) &7vous téléporte entre votre île et le spawn. Pour la couper, ouvrez &e/settings&7."
+
 # Mode réseau
 reseau-inactif: "&7&l« &e&lSH &8&l» &7Le mode réseau n'est &epas actif &7sur ce serveur."
 reseau-import: "&7&l« &a&lSH &8&l» &7Import terminé : &a%ajoutes% &7joueur(s) ajouté(s) à la base, &e%deja% &7déjà présent(s)."

@@ -18,6 +18,8 @@ Exécute des commandes quand le joueur appuie sur F, selon le monde, la région 
 
 Utilisé sur : **Opale**.
 
+La première fois que la touche lance une action pour un joueur, il reçoit une seule fois le message `astuce` de `messages.yml` (ce que fait la touche, et où la couper). Le fait qu'il l'a vu est gardé dans ses données de joueur ; `astuce: ""` ne l'envoie jamais.
+
 ## Dépendances
 
 - Optionnelles : `WorldGuard`, `PlaceholderAPI`, `SHNetwork` (mode réseau)

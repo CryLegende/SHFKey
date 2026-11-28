@@ -12,6 +12,7 @@ import org.Cry_Legende.sHFKey.network.NetworkLink;
 import org.Cry_Legende.sHFKey.network.ShNetworkLink;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import org.bukkit.NamespacedKey;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
@@ -22,6 +23,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
 
@@ -54,11 +56,14 @@ public class SHFKey extends JavaPlugin implements Listener, TabExecutor {
     private NetworkFKey network;
     // Remplacé par /shfkey reload
     private volatile YamlConfiguration messages = new YamlConfiguration();
+    // Posé sur le joueur quand il a lu la phrase « astuce » : elle ne revient plus (données du joueur, ce serveur)
+    private NamespacedKey hintSeen;
 
     @Override
     public void onEnable() {
         // Config par défaut
         this.saveDefaultConfig();
+        hintSeen = new NamespacedKey(this, "astuce-vue");
 
         // Initialisation data.yml
         createDataFile();
@@ -180,9 +185,18 @@ public class SHFKey extends JavaPlugin implements Listener, TabExecutor {
         return null;
     }
 
-    /** Texte de messages.yml, couleurs appliquées. */
+    /** Texte de messages.yml (celui du jar si la clé manque dans le fichier du serveur), couleurs appliquées. */
     private String getMessage(String key) {
-        return ChatColor.translateAlternateColorCodes('&', messages.getString(key, key));
+        String text = messages.getString(key);
+        return ChatColor.translateAlternateColorCodes('&', text == null ? key : text);
+    }
+
+    /** La première fois qu'une action lance des commandes pour ce joueur, la phrase « astuce » (vide : jamais). */
+    private void showHintOnce(Player player) {
+        String hint = getMessage("astuce");
+        if (hint.isEmpty() || player.getPersistentDataContainer().has(hintSeen, PersistentDataType.BYTE)) return;
+        player.getPersistentDataContainer().set(hintSeen, PersistentDataType.BYTE, (byte) 1);
+        player.sendMessage(hint);
     }
 
     private void initializeWorldGuard() {
@@ -427,7 +441,9 @@ public class SHFKey extends JavaPlugin implements Listener, TabExecutor {
         for (String key : config.getConfigurationSection("actions").getKeys(false)) {
             if (checkConditions(player, config, key)) {
                 boolean asOP = config.getBoolean("actions." + key + ".asOP");
-                executeCommands(player, config.getStringList("actions." + key + ".commands"), asOP);
+                List<String> commands = config.getStringList("actions." + key + ".commands");
+                executeCommands(player, commands, asOP);
+                if (!commands.isEmpty()) showHintOnce(player);
                 break;
             }
         }
