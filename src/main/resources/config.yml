@@ -12,6 +12,15 @@
 #   region       Région WorldGuard où le joueur doit se trouver, ou 'none'.
 #   asOP         true : la commande est lancée par la console et demande un joueur opérateur ; false : par le joueur.
 #   commands     Commandes lancées (sans /), %player% = pseudo du joueur.
+#   menu-commands  Facultatif. Commandes lancées à la place de 'commands' pour un joueur en mode « menu rapide » (par exemple
+#                  'shdialogs open actions-rapides'). Absent : l'action lance 'commands' dans tous les modes. Un client trop
+#                  ancien pour les dialogues (avant 1.21.6, d'après ViaVersion) reçoit toujours 'commands'.
+#
+# Modes de la touche, au choix de chaque joueur (/shfkey mode, ou un menu de réglages) :
+#   menu           'menu-commands' de l'action (menu d'actions rapides)
+#   teleportation  'commands' de l'action (comportement d'avant)
+#   rien           SHFKey ne fait rien, la touche échange les objets des deux mains comme sans le serveur (= joueur désactivé)
+# Un joueur qui n'a rien choisi reçoit le mode donné par la section 'menu' plus bas.
 #
 # Sur un réseau de serveurs, les actions ne lancent que des commandes : 'is go' est interceptée par le pont
 # SuperiorSkyblock2 (SHSkyBridge), qui envoie le joueur sur le serveur de son île ; 'spawn' ramène au serveur
@@ -19,6 +28,9 @@
 #
 # Commandes :
 #   /shfkey toggle <joueur>   Active ou désactive SHFKey pour un joueur (même connecté à un autre serveur).
+#   /shfkey mode <joueur> [menu|teleportation|rien|suivant]
+#                             Montre ou change le mode d'un joueur connecté à ce serveur ; suivant = menu, puis
+#                             teleportation, puis rien.
 #   /shfkey list              Joueurs pour qui SHFKey est désactivé (la base partagée avec SHNetwork, sinon data.yml).
 #   /shfkey reload            Relit config.yml (actions) et messages.yml. Si un fichier est invalide, l'ancienne configuration
 #                             reste active. data.yml, la base et la liste des joueurs désactivés ne sont pas touchés ;
@@ -29,11 +41,12 @@
 # Permissions :
 #   shfkey.admin              Toutes les commandes ci-dessus (op par défaut).
 #   shfkey.admin.toggle       /shfkey toggle (op par défaut).
+#   shfkey.admin.mode         /shfkey mode (op par défaut).
 #   shfkey.admin.list         /shfkey list (op par défaut).
 #   shfkey.admin.reload       /shfkey reload (op par défaut).
 #   shfkey.admin.import       /shfkey import (op par défaut).
 #
-# Placeholder : %shfkey_is_enabled% = true / false.
+# Placeholders : %shfkey_is_enabled% = true / false (false = mode rien) ; %shfkey_mode% = menu / teleportation / rien.
 #
 # Les messages sont dans 'messages.yml'.
 #
@@ -57,6 +70,16 @@ actions:
     region: "none"
     commands:
       - "spawn"
+    menu-commands:
+      - "shdialogs open actions-rapides"
+
+# Mode des joueurs qui n'ont rien choisi.
+menu:
+  # false : téléportation pour tous ceux qui n'ont rien choisi (le mode menu reste possible par /shfkey mode)
+  actif: true
+  # Menu rapide pour les joueurs arrivés sur ce serveur à partir de cette date (AAAA-MM-JJ, minuit heure de Paris),
+  # téléportation pour les plus anciens. Vide : menu rapide pour tous. Relu par /shfkey reload.
+  nouveaux-depuis: "2026-11-30"
 
 # Nombre maximal de joueurs affichés par /shfkey list.
 list-max: 50

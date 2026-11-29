@@ -1,5 +1,6 @@
 # Messages de SHFKey. Couleurs avec &. Format des messages de commande : &7&l« &<c>&lSH &8&l» &7texte (&a succès, &e info, &c erreur).
-# Variables : %subs% (sous-commandes que l'expéditeur peut utiliser), %player%, %count%, %ajoutes% et %deja% (import), %erreur%.
+# Variables : %subs% (sous-commandes que l'expéditeur peut utiliser), %player%, %count%, %ajoutes% et %deja% (import), %erreur%,
+# %mode% (nom du mode, mode-nom-*).
 
 # /shfkey
 no-permission: "&7&l« &c&lSH &8&l» &7Vous n'avez pas la permission."
@@ -16,8 +17,18 @@ list-header: "&7&l« &e&lSH &8&l» &7SHFKey désactivé pour &e%count% &7joueur(
 list-line: "&8• &e%player%"
 list-more: "&8• &7... et &e%count% &7autre(s)"
 
-# Envoyée une seule fois à chaque joueur, la première fois que la touche lance une action. Vide : jamais.
-astuce: "&7&l« &e&lSH &8&l» &7La touche de deuxième main &8(F) &7vous téléporte entre votre île et le spawn. Pour la couper, ouvrez &e/settings&7."
+# /shfkey mode
+usage-mode: "&7&l« &e&lSH &8&l» &7Utilisation : &e/shfkey mode <joueur> [menu|teleportation|rien|suivant]&7."
+mode-actuel: "&7&l« &e&lSH &8&l» &7Touche F de &e%player% &7: &e%mode%&7."
+mode-change: "&7&l« &a&lSH &8&l» &7Touche F de &e%player% &7: &a%mode%&7."
+mode-nom-menu: "menu rapide"
+mode-nom-teleportation: "téléportation directe"
+mode-nom-rien: "rien (échange de main normal)"
+
+# Envoyées une seule fois à chaque joueur, la première fois que la touche lance une action. Vide : jamais.
+# astuce : mode téléportation ; astuce-menu : mode menu rapide (le menu le dit déjà dans son texte).
+astuce: "&7&l« &e&lSH &8&l» &7La touche de deuxième main &8(F) &7vous téléporte entre votre île et le spawn. Pour la changer ou la couper, ouvrez &e/settings&7."
+astuce-menu: ""
 
 # Mode réseau
 reseau-inactif: "&7&l« &e&lSH &8&l» &7Le mode réseau n'est &epas actif &7sur ce serveur."

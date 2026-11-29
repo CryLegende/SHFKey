@@ -32,6 +32,9 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
@@ -58,12 +61,49 @@ public class SHFKey extends JavaPlugin implements Listener, TabExecutor {
     private volatile YamlConfiguration messages = new YamlConfiguration();
     // Posé sur le joueur quand il a lu la phrase « astuce » : elle ne revient plus (données du joueur, ce serveur)
     private NamespacedKey hintSeen;
+    // Idem pour la phrase « astuce-menu » (mode menu rapide)
+    private NamespacedKey menuHintSeen;
+    // Choix du joueur entre menu rapide et téléportation directe (« rien » = liste des joueurs désactivés)
+    private NamespacedKey modeKey;
+    private boolean viaVersion;
+
+    /** Ce que fait la touche F pour un joueur. */
+    public enum Mode {
+        /** Les commandes « menu-commands » de l'action (le menu d'actions rapides). */
+        MENU("menu"),
+        /** Les commandes « commands » de l'action (la téléportation d'avant). */
+        TELEPORTATION("teleportation"),
+        /** SHFKey ne fait rien : la touche échange les objets des deux mains, comme sans le serveur. */
+        RIEN("rien");
+
+        final String id;
+
+        Mode(String id) {
+            this.id = id;
+        }
+
+        Mode next() {
+            return values()[(ordinal() + 1) % values().length];
+        }
+
+        static Mode parse(String text) {
+            switch (text.toLowerCase(Locale.ROOT)) {
+                case "menu": return MENU;
+                case "teleportation": case "téléportation": case "tp": return TELEPORTATION;
+                case "rien": case "off": case "aucun": return RIEN;
+                default: return null;
+            }
+        }
+    }
 
     @Override
     public void onEnable() {
         // Config par défaut
         this.saveDefaultConfig();
         hintSeen = new NamespacedKey(this, "astuce-vue");
+        menuHintSeen = new NamespacedKey(this, "astuce-menu-vue");
+        modeKey = new NamespacedKey(this, "mode");
+        viaVersion = Bukkit.getPluginManager().isPluginEnabled("ViaVersion");
 
         // Initialisation data.yml
         createDataFile();
@@ -191,12 +231,92 @@ public class SHFKey extends JavaPlugin implements Listener, TabExecutor {
         return ChatColor.translateAlternateColorCodes('&', text == null ? key : text);
     }
 
-    /** La première fois qu'une action lance des commandes pour ce joueur, la phrase « astuce » (vide : jamais). */
-    private void showHintOnce(Player player) {
-        String hint = getMessage("astuce");
-        if (hint.isEmpty() || player.getPersistentDataContainer().has(hintSeen, PersistentDataType.BYTE)) return;
-        player.getPersistentDataContainer().set(hintSeen, PersistentDataType.BYTE, (byte) 1);
+    /**
+     * La première fois qu'une action lance des commandes pour ce joueur, la phrase « astuce » (téléportation) ou
+     * « astuce-menu » (menu rapide). Vide : jamais.
+     */
+    private void showHintOnce(Player player, boolean menu) {
+        String hint = getMessage(menu ? "astuce-menu" : "astuce");
+        NamespacedKey seen = menu ? menuHintSeen : hintSeen;
+        if (hint.isEmpty() || player.getPersistentDataContainer().has(seen, PersistentDataType.BYTE)) return;
+        player.getPersistentDataContainer().set(seen, PersistentDataType.BYTE, (byte) 1);
         player.sendMessage(hint);
+    }
+
+    // --- MODE DE LA TOUCHE (menu rapide, téléportation, rien) ---
+
+    /** Le mode du joueur : rien s'il est dans la liste des désactivés, sinon son choix, sinon le mode par défaut. */
+    public Mode modeOf(Player player) {
+        if (!isPluginEnabledFor(player)) return Mode.RIEN;
+        String stored = player.getPersistentDataContainer().get(modeKey, PersistentDataType.STRING);
+        Mode mode = stored == null ? null : Mode.parse(stored);
+        if (mode == Mode.MENU || mode == Mode.TELEPORTATION) return mode;
+        return defaultMode(player);
+    }
+
+    /**
+     * Mode d'un joueur qui n'a rien choisi : menu rapide s'il est arrivé sur ce serveur à partir de « menu.nouveaux-depuis »
+     * (heure de Paris), téléportation sinon. Date vide : menu pour tous. « menu.actif: false » : téléportation pour tous.
+     */
+    private Mode defaultMode(Player player) {
+        if (!getConfig().getBoolean("menu.actif", true)) return Mode.TELEPORTATION;
+        String since = getConfig().getString("menu.nouveaux-depuis", "").trim();
+        if (since.isEmpty()) return Mode.MENU;
+        long threshold;
+        try {
+            threshold = LocalDate.parse(since).atStartOfDay(ZoneId.of("Europe/Paris")).toInstant().toEpochMilli();
+        } catch (DateTimeParseException e) {
+            return Mode.TELEPORTATION;
+        }
+        long first = player.getFirstPlayed();
+        return first == 0 || first >= threshold ? Mode.MENU : Mode.TELEPORTATION;
+    }
+
+    /** Enregistre le mode : rien passe par la liste des désactivés, menu et téléportation par les données du joueur. */
+    public void setMode(Player player, Mode mode) {
+        if (mode == Mode.RIEN) {
+            if (isPluginEnabledFor(player)) setPluginEnabledFor(player, false);
+            return;
+        }
+        player.getPersistentDataContainer().set(modeKey, PersistentDataType.STRING, mode.id);
+        if (!isPluginEnabledFor(player)) setPluginEnabledFor(player, true);
+    }
+
+    /** Le client sait afficher un dialogue (1.21.6 et plus). Sans ViaVersion, ou version inconnue : oui. */
+    private boolean supportsDialogs(Player player) {
+        if (!viaVersion) return true;
+        int protocol = ViaSupport.protocol(player);
+        return protocol <= 0 || protocol >= 771;
+    }
+
+    private String modeName(Mode mode) {
+        return getMessage("mode-nom-" + mode.id);
+    }
+
+    /** /shfkey mode <joueur> [menu|teleportation|rien|suivant] : montre ou change le mode d'un joueur connecté ici. */
+    private void mode(CommandSender sender, String[] args) {
+        if (args.length < 2) {
+            sender.sendMessage(getMessage("usage-mode"));
+            return;
+        }
+        Player target = Bukkit.getPlayer(args[1]);
+        if (target == null) {
+            sender.sendMessage(getMessage("player-not-found"));
+            return;
+        }
+        Mode current = modeOf(target);
+        if (args.length < 3) {
+            sender.sendMessage(getMessage("mode-actuel").replace("%player%", target.getName()).replace("%mode%", modeName(current)));
+            return;
+        }
+        String asked = args[2].toLowerCase(Locale.ROOT);
+        Mode mode = asked.equals("suivant") || asked.equals("next") ? current.next() : Mode.parse(asked);
+        if (mode == null) {
+            sender.sendMessage(getMessage("usage-mode"));
+            return;
+        }
+        setMode(target, mode);
+        sender.sendMessage(getMessage("mode-change").replace("%player%", target.getName()).replace("%mode%", modeName(mode)));
     }
 
     private void initializeWorldGuard() {
@@ -306,6 +426,7 @@ public class SHFKey extends JavaPlugin implements Listener, TabExecutor {
     static final String IMPORT_PERMISSION = "shfkey.admin.import";
     static final String RELOAD_PERMISSION = "shfkey.admin.reload";
     static final String LIST_PERMISSION = "shfkey.admin.list";
+    static final String MODE_PERMISSION = "shfkey.admin.mode";
 
     /** Sous-commandes que l'expéditeur peut utiliser ; l'import n'est proposé qu'avec SHNetwork. */
     private List<String> allowed(CommandSender sender) {
@@ -314,6 +435,7 @@ public class SHFKey extends JavaPlugin implements Listener, TabExecutor {
         if (network != null && sender.hasPermission(IMPORT_PERMISSION)) subs.add("import");
         if (sender.hasPermission(RELOAD_PERMISSION)) subs.add("reload");
         if (sender.hasPermission(LIST_PERMISSION)) subs.add("list");
+        if (sender.hasPermission(MODE_PERMISSION)) subs.add("mode");
         return subs;
     }
 
@@ -335,6 +457,8 @@ public class SHFKey extends JavaPlugin implements Listener, TabExecutor {
             sender.sendMessage(error == null ? getMessage("reloaded") : getMessage("reload-failed").replace("%erreur%", error));
         } else if (sub.equals("list") && allowed.contains("list")) {
             listDisabled(sender);
+        } else if (sub.equals("mode") && allowed.contains("mode")) {
+            mode(sender, args);
         } else if (sub.equals("toggle") && allowed.contains("toggle")) {
             if (args.length < 2) {
                 sender.sendMessage(getMessage("usage-toggle"));
@@ -413,10 +537,13 @@ public class SHFKey extends JavaPlugin implements Listener, TabExecutor {
         List<String> result = new ArrayList<>();
         if (args.length == 1) {
             result.addAll(allowed);
-        } else if (args.length == 2 && args[0].equalsIgnoreCase("toggle") && allowed.contains("toggle")) {
+        } else if (args.length == 2 && (args[0].equalsIgnoreCase("toggle") && allowed.contains("toggle")
+                || args[0].equalsIgnoreCase("mode") && allowed.contains("mode"))) {
             for (Player player : Bukkit.getOnlinePlayers()) {
                 result.add(player.getName());
             }
+        } else if (args.length == 3 && args[0].equalsIgnoreCase("mode") && allowed.contains("mode")) {
+            result.addAll(List.of("menu", "teleportation", "rien", "suivant"));
         }
         String typed = args[args.length - 1].toLowerCase(Locale.ROOT);
         result.removeIf(candidate -> !candidate.toLowerCase(Locale.ROOT).startsWith(typed));
@@ -429,8 +556,9 @@ public class SHFKey extends JavaPlugin implements Listener, TabExecutor {
     public void onSwapHand(PlayerSwapHandItemsEvent event) {
         Player player = event.getPlayer();
 
-        // Si le plugin est désactivé pour ce joueur via la commande admin, on laisse le comportement Vanilla
-        if (!isPluginEnabledFor(player)) {
+        // Mode « rien » (liste des joueurs désactivés) : on laisse le comportement vanilla
+        Mode mode = modeOf(player);
+        if (mode == Mode.RIEN) {
             return;
         }
 
@@ -441,9 +569,12 @@ public class SHFKey extends JavaPlugin implements Listener, TabExecutor {
         for (String key : config.getConfigurationSection("actions").getKeys(false)) {
             if (checkConditions(player, config, key)) {
                 boolean asOP = config.getBoolean("actions." + key + ".asOP");
-                List<String> commands = config.getStringList("actions." + key + ".commands");
+                // menu rapide : les commandes « menu-commands » de l'action si elle en a, et seulement pour un client qui
+                // sait afficher un dialogue ; sinon les commandes de téléportation
+                boolean menu = mode == Mode.MENU && config.isList("actions." + key + ".menu-commands") && supportsDialogs(player);
+                List<String> commands = config.getStringList("actions." + key + (menu ? ".menu-commands" : ".commands"));
                 executeCommands(player, commands, asOP);
-                if (!commands.isEmpty()) showHintOnce(player);
+                if (!commands.isEmpty()) showHintOnce(player, menu);
                 break;
             }
         }
@@ -530,6 +661,11 @@ public class SHFKey extends JavaPlugin implements Listener, TabExecutor {
             // Placeholder: %shfkey_is_enabled%
             if (params.equalsIgnoreCase("is_enabled")) {
                 return plugin.isPluginEnabledFor(player) ? "true" : "false";
+            }
+
+            // Placeholder: %shfkey_mode% = menu, teleportation ou rien
+            if (params.equalsIgnoreCase("mode")) {
+                return plugin.modeOf(player).id;
             }
 
             return null;
