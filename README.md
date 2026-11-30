@@ -40,7 +40,7 @@ Avec **SHNetwork** installé (et `reseau.actif: true`, valeur par défaut), plus
 - `/shfkey toggle <joueur>` marche aussi pour un joueur connecté à un autre serveur : l'état est basculé en base, puis son serveur est prévenu par le bus (sujet `shfkey`) ; un joueur inconnu du réseau répond toujours « Joueur introuvable. » ;
 - au départ d'un joueur, SHNetwork attend que ces écritures soient finies ;
 - à son arrivée sur l'autre serveur, son état est relu en base une fois le départ confirmé ; d'ici là SHFKey est actif (valeur par défaut, jamais écrite en base) ;
-- `data.yml` n'est plus lu ni écrit : `/shfkey import` le reprend une fois dans la base, sans écraser ce qui y est déjà ;
+- `data.yml` n'est ni lu ni écrit : `/shfkey import` le reprend une fois dans la base, sans écraser ce qui y est déjà ;
 - les actions ne lancent que des commandes : `is go` est interceptée par le pont SuperiorSkyblock2 (SHSkyBridge), qui envoie le joueur sur le serveur de son île avec le point d'arrivée, et `spawn` ramène au serveur qui héberge le spawn. Chaque serveur garde la même liste d'actions, rien d'autre à régler.
 
 Sans SHNetwork, ou sans les clés `reseau` dans la configuration, le plugin garde sa liste locale dans `data.yml`. Si la base est injoignable, le joueur garde SHFKey actif. La table se crée toute seule au démarrage, ou à la main avec `sql/schema.sql`.
@@ -49,20 +49,24 @@ Sans SHNetwork, ou sans les clés `reseau` dans la configuration, le plugin gard
 
 Sans argument, `/shfkey` affiche les sous-commandes que l'expéditeur a le droit d'utiliser. Elle marche depuis la console.
 
-| Commande | Description | Permission |
-|---|---|---|
-| `/shfkey toggle <joueur>` | Active ou désactive SHFKey pour un joueur (même connecté à un autre serveur avec SHNetwork). | `shfkey.admin.toggle` |
-| `/shfkey mode <joueur> [menu\|teleportation\|rien\|suivant]` | Montre ou change le mode d'un joueur connecté à ce serveur (`suivant` : menu, puis teleportation, puis rien). Sert au menu /settings. | `shfkey.admin.mode` |
-| `/shfkey list` | Joueurs pour qui SHFKey est désactivé : la table partagée avec SHNetwork, sinon `data.yml` (au plus `list-max` lignes). | `shfkey.admin.list` |
-| `/shfkey reload` | Relit `config.yml` (actions) et `messages.yml`. Si un fichier est invalide, l'ancienne configuration reste active ; `data.yml`, la base et la liste des joueurs désactivés ne sont pas touchés ; la section `reseau` n'est lue qu'au démarrage. | `shfkey.admin.reload` |
-| `/shfkey import` | Avec SHNetwork : reprend `data.yml` dans la base partagée. | `shfkey.admin.import` |
+| Commande | Alias | Description | Permission |
+|---|---|---|---|
+| `/shfkey toggle <joueur>` | — | Active ou désactive SHFKey pour un joueur (même connecté à un autre serveur avec SHNetwork). | `shfkey.admin.toggle` |
+| `/shfkey mode <joueur> [menu\|teleportation\|rien\|suivant]` | — | Montre ou change le mode d'un joueur connecté à ce serveur (`suivant` : menu, puis teleportation, puis rien). Sert au menu /settings. | `shfkey.admin.mode` |
+| `/shfkey list` | — | Joueurs pour qui SHFKey est désactivé : la table partagée avec SHNetwork, sinon `data.yml` (au plus `list-max` lignes). | `shfkey.admin.list` |
+| `/shfkey reload` | — | Relit `config.yml` (actions) et `messages.yml`. Si un fichier est invalide, l'ancienne configuration reste active ; `data.yml`, la base et la liste des joueurs désactivés ne sont pas touchés ; la section `reseau` n'est lue qu'au démarrage. | `shfkey.admin.reload` |
+| `/shfkey import` | — | Avec SHNetwork : reprend `data.yml` dans la base partagée. | `shfkey.admin.import` |
 
 ## Permissions
 
 | Permission | Description | Par défaut |
 |---|---|---|
 | `shfkey.admin` | Toutes les commandes d'administration. | `op` |
-| `shfkey.admin.toggle` · `.mode` · `.list` · `.reload` · `.import` | Une permission par sous-commande. | `op` |
+| `shfkey.admin.toggle` | `/shfkey toggle <joueur>`. | `op` |
+| `shfkey.admin.mode` | `/shfkey mode <joueur> [menu\|teleportation\|rien\|suivant]`. | `op` |
+| `shfkey.admin.list` | `/shfkey list`. | `op` |
+| `shfkey.admin.reload` | `/shfkey reload`. | `op` |
+| `shfkey.admin.import` | `/shfkey import` (avec SHNetwork). | `op` |
 
 ## Placeholders
 
