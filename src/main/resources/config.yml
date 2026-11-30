@@ -18,7 +18,7 @@
 #
 # Modes de la touche, au choix de chaque joueur (/shfkey mode, ou un menu de réglages) :
 #   menu           'menu-commands' de l'action (menu d'actions rapides)
-#   teleportation  'commands' de l'action (comportement d'avant)
+#   teleportation  'commands' de l'action (téléportation entre l'île et le spawn)
 #   rien           SHFKey ne fait rien, la touche échange les objets des deux mains comme sans le serveur (= joueur désactivé)
 # Un joueur qui n'a rien choisi reçoit le mode donné par la section 'menu' plus bas.
 #

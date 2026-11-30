@@ -43,7 +43,7 @@ Avec **SHNetwork** installé (et `reseau.actif: true`, valeur par défaut), plus
 - `data.yml` n'est plus lu ni écrit : `/shfkey import` le reprend une fois dans la base, sans écraser ce qui y est déjà ;
 - les actions ne lancent que des commandes : `is go` est interceptée par le pont SuperiorSkyblock2 (SHSkyBridge), qui envoie le joueur sur le serveur de son île avec le point d'arrivée, et `spawn` ramène au serveur qui héberge le spawn. Chaque serveur garde la même liste d'actions, rien d'autre à régler.
 
-Sans SHNetwork, ou sans les clés `reseau` dans la configuration, le plugin se comporte comme avant : liste locale dans `data.yml`. Si la base est injoignable, le joueur garde SHFKey actif. La table se crée toute seule au démarrage, ou à la main avec `sql/schema.sql`.
+Sans SHNetwork, ou sans les clés `reseau` dans la configuration, le plugin garde sa liste locale dans `data.yml`. Si la base est injoignable, le joueur garde SHFKey actif. La table se crée toute seule au démarrage, ou à la main avec `sql/schema.sql`.
 
 ## Commandes
 
