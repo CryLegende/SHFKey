@@ -57,8 +57,11 @@ public class SHFKey extends JavaPlugin implements Listener, TabExecutor {
     private final Set<String> disabledPlayers = Collections.synchronizedSet(new LinkedHashSet<>());
     // Non nul seulement avec SHNetwork : les joueurs désactivés vivent alors dans la base partagée
     private NetworkFKey network;
-    // Remplacé par /shfkey reload
+    // Remplacés par /shfkey reload
+    private volatile YamlConfiguration config = new YamlConfiguration();
     private volatile YamlConfiguration messages = new YamlConfiguration();
+    // Liste d'actions propre au serveur : les actions d'exemple du jar n'y sont jamais ajoutées
+    private static final String[] CONTENUS_CONFIG = {"actions"};
     // Posé sur le joueur quand il a lu la phrase « astuce » : elle ne revient plus (données du joueur, ce serveur)
     private NamespacedKey hintSeen;
     // Idem pour la phrase « astuce-menu » (mode menu rapide)
@@ -98,8 +101,8 @@ public class SHFKey extends JavaPlugin implements Listener, TabExecutor {
 
     @Override
     public void onEnable() {
-        // Config par défaut
-        this.saveDefaultConfig();
+        // config.yml, complété par les options nouvelles du jar
+        loadConfigFile();
         hintSeen = new NamespacedKey(this, "astuce-vue");
         menuHintSeen = new NamespacedKey(this, "astuce-menu-vue");
         modeKey = new NamespacedKey(this, "mode");
@@ -165,6 +168,23 @@ public class SHFKey extends JavaPlugin implements Listener, TabExecutor {
         }
     }
 
+    @Override
+    public @NotNull FileConfiguration getConfig() {
+        return config;
+    }
+
+    /** Lit config.yml au démarrage. Illisible : les valeurs du jar sont utilisées et l'erreur est écrite dans la console. */
+    private void loadConfigFile() {
+        try {
+            config = FichierConfig.charger(this, "config.yml", CONTENUS_CONFIG);
+        } catch (IOException | InvalidConfigurationException e) {
+            getLogger().severe("config.yml illisible, valeurs livrées utilisées : " + oneLine(e));
+            YamlConfiguration jar = new YamlConfiguration();
+            jar.setDefaults(jarFile("config.yml"));
+            config = jar;
+        }
+    }
+
     /** Lit messages.yml au démarrage. Illisible : les textes du jar sont utilisés et l'erreur est écrite dans la console. */
     private void loadMessages() {
         try {
@@ -177,27 +197,31 @@ public class SHFKey extends JavaPlugin implements Listener, TabExecutor {
         }
     }
 
-    /** messages.yml sans rien remplacer, avec les valeurs du jar pour toute clé absente du fichier du serveur. */
+    /**
+     * messages.yml sans rien remplacer, complété par les textes nouveaux du jar, avec les valeurs du jar pour toute clé
+     * encore absente du fichier du serveur.
+     */
     private YamlConfiguration readMessages() throws IOException, InvalidConfigurationException {
-        File file = new File(getDataFolder(), "messages.yml");
-        if (!file.exists()) saveResource("messages.yml", false);
-        YamlConfiguration loaded = new YamlConfiguration();
-        loaded.load(file);
-        loaded.setDefaults(jarMessages());
-        return loaded;
+        return FichierConfig.charger(this, "messages.yml");
     }
 
     private YamlConfiguration jarMessages() {
-        try (InputStreamReader defaults = new InputStreamReader(Objects.requireNonNull(getResource("messages.yml")), StandardCharsets.UTF_8)) {
+        return jarFile("messages.yml");
+    }
+
+    private YamlConfiguration jarFile(String name) {
+        try (InputStreamReader defaults = new InputStreamReader(Objects.requireNonNull(getResource(name)), StandardCharsets.UTF_8)) {
             return YamlConfiguration.loadConfiguration(defaults);
         } catch (Exception e) {
-            getLogger().log(Level.WARNING, "messages.yml de référence illisible : " + e.getMessage());
+            getLogger().log(Level.WARNING, name + " de référence illisible : " + e.getMessage());
             return new YamlConfiguration();
         }
     }
 
     private static String oneLine(Exception e) {
-        String message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+        // FichierConfig met le nom du fichier devant l'erreur : l'erreur d'origine est dans la cause
+        Throwable shown = e.getCause() instanceof InvalidConfigurationException cause ? cause : e;
+        String message = shown.getMessage() == null ? shown.getClass().getSimpleName() : shown.getMessage();
         return message.replaceAll("\\s*\\R\\s*", " ").trim();
     }
 
@@ -209,8 +233,9 @@ public class SHFKey extends JavaPlugin implements Listener, TabExecutor {
      * @return null si tout est rechargé, sinon le fichier et l'erreur
      */
     private String reloadAll() {
+        YamlConfiguration loadedConfig;
         try {
-            new YamlConfiguration().load(new File(getDataFolder(), "config.yml"));
+            loadedConfig = FichierConfig.charger(this, "config.yml", CONTENUS_CONFIG);
         } catch (IOException | InvalidConfigurationException e) {
             return "config.yml : " + oneLine(e);
         }
@@ -220,7 +245,7 @@ public class SHFKey extends JavaPlugin implements Listener, TabExecutor {
         } catch (IOException | InvalidConfigurationException e) {
             return "messages.yml : " + oneLine(e);
         }
-        reloadConfig();
+        config = loadedConfig;
         messages = loaded;
         return null;
     }
@@ -646,7 +671,7 @@ public class SHFKey extends JavaPlugin implements Listener, TabExecutor {
 
         @Override
         public @NotNull String getVersion() {
-            return plugin.getDescription().getVersion();
+            return plugin.getPluginMeta().getVersion();
         }
 
         @Override

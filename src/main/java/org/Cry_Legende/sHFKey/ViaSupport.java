@@ -12,12 +12,13 @@ final class ViaSupport {
     }
 
     /**
-     * Version de protocole du client, ou 0 si ViaVersion ne la connaît pas.
+     * Version de protocole du client, ou 0 si ViaVersion ne la connaît pas (ou si une mise à jour de ViaVersion a changé
+     * son API : le joueur est alors traité comme un client récent).
      */
     static int protocol(Player player) {
         try {
             return Via.getAPI().getPlayerVersion(player.getUniqueId());
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | LinkageError e) {
             return 0;
         }
     }
