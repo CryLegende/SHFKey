@@ -6,10 +6,6 @@ import com.sk89q.worldguard.protection.regions.RegionContainer;
 import com.sk89q.worldguard.protection.managers.RegionManager;
 import com.sk89q.worldguard.protection.regions.ProtectedRegion;
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
-import org.Cry_Legende.sHFKey.network.DisabledDatabase;
-import org.Cry_Legende.sHFKey.network.NetworkFKey;
-import org.Cry_Legende.sHFKey.network.NetworkLink;
-import org.Cry_Legende.sHFKey.network.ShNetworkLink;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.NamespacedKey;
@@ -31,7 +27,6 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
@@ -41,7 +36,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Level;
@@ -55,8 +49,6 @@ public class SHFKey extends JavaPlugin implements Listener, TabExecutor {
     // Joueurs ayant désactivé le plugin, en mémoire pour ne pas relire data.yml à chaque touche
     // (lu aussi par PlaceholderAPI, qui peut interroger depuis un autre fil)
     private final Set<String> disabledPlayers = Collections.synchronizedSet(new LinkedHashSet<>());
-    // Non nul seulement avec SHNetwork : les joueurs désactivés vivent alors dans la base partagée
-    private NetworkFKey network;
     // Remplacés par /shfkey reload
     private volatile YamlConfiguration config = new YamlConfiguration();
     private volatile YamlConfiguration messages = new YamlConfiguration();
@@ -111,7 +103,6 @@ public class SHFKey extends JavaPlugin implements Listener, TabExecutor {
         // Initialisation data.yml
         createDataFile();
         loadMessages();
-        enableNetwork();
 
         // Events & Commandes
         getServer().getPluginManager().registerEvents(this, this);
@@ -126,45 +117,6 @@ public class SHFKey extends JavaPlugin implements Listener, TabExecutor {
             new SHFKeyExpansion(this).register();
         } else {
             getLogger().warning("PlaceholderAPI non trouvé. Les placeholders ne fonctionneront pas.");
-        }
-    }
-
-    @Override
-    public void onDisable() {
-        if (network != null) {
-            network.stop();
-        }
-    }
-
-    /**
-     * Passe en mode réseau si SHNetwork est installé et 'reseau.actif' est vrai. Les classes qui touchent à SHNetwork
-     * ne sont chargées qu'ici : sans lui, le plugin se comporte exactement comme avant.
-     */
-    private void enableNetwork() {
-        if (!getConfig().getBoolean("reseau.actif", true)) return;
-        if (!Bukkit.getPluginManager().isPluginEnabled("SHNetwork")) return;
-        DisabledDatabase db = null;
-        try {
-            NetworkLink link = ShNetworkLink.open();
-            db = new DisabledDatabase(
-                getConfig().getString("reseau.base-de-donnees.url"),
-                getConfig().getString("reseau.base-de-donnees.utilisateur"),
-                getConfig().getString("reseau.base-de-donnees.mot-de-passe"),
-                Math.max(250, getConfig().getInt("reseau.base-de-donnees.delai-ms", 3000)));
-            db.createTable();
-            Duration wait = Duration.ofSeconds(Math.max(1, getConfig().getInt("reseau.attente-max-secondes", 10)));
-            NetworkFKey net = new NetworkFKey(this, disabledPlayers, db, link, wait);
-            // la base fait foi : la liste de data.yml n'est reprise que par /shfkey import
-            disabledPlayers.clear();
-            net.start();
-            network = net;
-            getLogger().info("SHNetwork détecté : la liste des joueurs désactivés est partagée entre les serveurs (base partagée).");
-        } catch (Exception | LinkageError e) {
-            if (db != null) db.close();
-            getLogger().log(Level.SEVERE, "SHNetwork présent mais inutilisable, liste des joueurs désactivés locale à ce serveur : " + e);
-            // la liste de data.yml reste la référence
-            disabledPlayers.clear();
-            disabledPlayers.addAll(dataConfig.getStringList("disabled-players"));
         }
     }
 
@@ -227,8 +179,8 @@ public class SHFKey extends JavaPlugin implements Listener, TabExecutor {
 
     /**
      * Relit config.yml (actions) et messages.yml. Les deux fichiers sont lus avant de remplacer quoi que ce soit : si l'un
-     * est invalide, l'ancienne configuration reste active. data.yml, la base et la liste des joueurs désactivés ne sont pas
-     * touchés ; la section reseau n'est lue qu'au démarrage.
+     * est invalide, l'ancienne configuration reste active. data.yml et la liste des joueurs désactivés ne sont pas
+     * touchés.
      *
      * @return null si tout est rechargé, sinon le fichier et l'erreur
      */
@@ -380,10 +332,6 @@ public class SHFKey extends JavaPlugin implements Listener, TabExecutor {
     }
 
     public void setPluginEnabledFor(Player player, boolean enabled) {
-        if (network != null) {
-            network.set(player.getUniqueId(), !enabled);
-            return;
-        }
         String uuid = player.getUniqueId().toString();
 
         if (enabled) {
@@ -405,59 +353,17 @@ public class SHFKey extends JavaPlugin implements Listener, TabExecutor {
         return getMessage(nowEnabled ? "toggle-enabled" : "toggle-disabled").replace("%player%", playerName);
     }
 
-    /** /shfkey toggle avec SHNetwork : le joueur peut être sur ce serveur ou sur un autre. */
-    private void toggleOnNetwork(CommandSender sender, String targetName) {
-        Player target = Bukkit.getPlayer(targetName);
-        if (target != null) {
-            boolean nowDisabled = network.toggle(target.getUniqueId());
-            sender.sendMessage(toggleStatus(!nowDisabled, target.getName()));
-            return;
-        }
-        Optional<NetworkLink.Target> remote = network.find(targetName);
-        if (remote.isEmpty()) {
-            sender.sendMessage(getMessage("player-not-found"));
-            return;
-        }
-        String name = remote.get().name();
-        network.toggleRemote(remote.get().uuid(), (nowDisabled, error) -> getServer().getScheduler().runTask(this, () -> {
-            if (error != null) {
-                sender.sendMessage(getMessage("reseau-erreur").replace("%erreur%", error));
-            } else {
-                sender.sendMessage(toggleStatus(!nowDisabled, name));
-            }
-        }));
-    }
-
-    /** /shfkey import : reprend la liste de data.yml dans la base partagée (une fois, sans écraser ce qui y est déjà). */
-    private void importDisabledPlayers(CommandSender sender) {
-        if (network == null) {
-            sender.sendMessage(getMessage("reseau-inactif"));
-            return;
-        }
-        network.importFile(dataFile.toPath(), (counts, error) -> {
-            if (error != null) {
-                sender.sendMessage(getMessage("reseau-import-erreur").replace("%erreur%", error));
-            } else {
-                sender.sendMessage(getMessage("reseau-import")
-                    .replace("%ajoutes%", String.valueOf(counts[0]))
-                    .replace("%deja%", String.valueOf(counts[1])));
-            }
-        });
-    }
-
     // --- COMMANDE ---
 
     static final String TOGGLE_PERMISSION = "shfkey.admin.toggle";
-    static final String IMPORT_PERMISSION = "shfkey.admin.import";
     static final String RELOAD_PERMISSION = "shfkey.admin.reload";
     static final String LIST_PERMISSION = "shfkey.admin.list";
     static final String MODE_PERMISSION = "shfkey.admin.mode";
 
-    /** Sous-commandes que l'expéditeur peut utiliser ; l'import n'est proposé qu'avec SHNetwork. */
+    /** Sous-commandes que l'expéditeur peut utiliser. */
     private List<String> allowed(CommandSender sender) {
         List<String> subs = new ArrayList<>();
         if (sender.hasPermission(TOGGLE_PERMISSION)) subs.add("toggle");
-        if (network != null && sender.hasPermission(IMPORT_PERMISSION)) subs.add("import");
         if (sender.hasPermission(RELOAD_PERMISSION)) subs.add("reload");
         if (sender.hasPermission(LIST_PERMISSION)) subs.add("list");
         if (sender.hasPermission(MODE_PERMISSION)) subs.add("mode");
@@ -468,16 +374,12 @@ public class SHFKey extends JavaPlugin implements Listener, TabExecutor {
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
         List<String> allowed = allowed(sender);
         String sub = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
-        // Sans réseau, l'import reste répondu (reseau-inactif) à qui a le droit de le demander
-        boolean importAsked = sub.equals("import") && sender.hasPermission(IMPORT_PERMISSION);
-        if (allowed.isEmpty() && !importAsked) {
+        if (allowed.isEmpty()) {
             sender.sendMessage(getMessage("no-permission"));
             return true;
         }
 
-        if (importAsked) {
-            importDisabledPlayers(sender);
-        } else if (sub.equals("reload") && allowed.contains("reload")) {
+        if (sub.equals("reload") && allowed.contains("reload")) {
             String error = reloadAll();
             sender.sendMessage(error == null ? getMessage("reloaded") : getMessage("reload-failed").replace("%erreur%", error));
         } else if (sub.equals("list") && allowed.contains("list")) {
@@ -497,10 +399,6 @@ public class SHFKey extends JavaPlugin implements Listener, TabExecutor {
     }
 
     private void toggle(CommandSender sender, String targetName) {
-        if (network != null) {
-            toggleOnNetwork(sender, targetName);
-            return;
-        }
         Player target = Bukkit.getPlayer(targetName);
         if (target == null) {
             sender.sendMessage(getMessage("player-not-found"));
@@ -512,18 +410,8 @@ public class SHFKey extends JavaPlugin implements Listener, TabExecutor {
         sender.sendMessage(toggleStatus(!currentState, target.getName()));
     }
 
-    /** /shfkey list : les joueurs pour qui SHFKey est désactivé (la base du réseau avec SHNetwork, sinon data.yml). */
+    /** /shfkey list : les joueurs pour qui SHFKey est désactivé (data.yml). */
     private void listDisabled(CommandSender sender) {
-        if (network != null) {
-            network.listDisabled((uuids, error) -> getServer().getScheduler().runTask(this, () -> {
-                if (error != null) {
-                    sender.sendMessage(getMessage("reseau-erreur").replace("%erreur%", error));
-                } else {
-                    sendDisabledList(sender, uuids);
-                }
-            }));
-            return;
-        }
         List<String> snapshot;
         synchronized (disabledPlayers) {
             snapshot = new ArrayList<>(disabledPlayers);

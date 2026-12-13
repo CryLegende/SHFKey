@@ -1,5 +1,5 @@
 # Messages de SHFKey. Couleurs avec &. Format des messages de commande : &7&l« &<c>&lSH &8&l» &7texte (&a succès, &e info, &c erreur).
-# Variables : %subs% (sous-commandes que l'expéditeur peut utiliser), %player%, %count%, %ajoutes% et %deja% (import), %erreur%,
+# Variables : %subs% (sous-commandes que l'expéditeur peut utiliser), %player%, %count%, %erreur%,
 # %mode% (nom du mode, mode-nom-*).
 
 # /shfkey
@@ -29,9 +29,3 @@ mode-nom-rien: "rien (échange de main normal)"
 # astuce : mode téléportation ; astuce-menu : mode menu rapide (le menu le dit déjà dans son texte).
 astuce: "&7&l« &e&lSH &8&l» &7La touche de deuxième main &8(F) &7vous téléporte entre votre île et le spawn. Pour la changer ou la couper, ouvrez &e/settings&7."
 astuce-menu: ""
-
-# Mode réseau
-reseau-inactif: "&7&l« &e&lSH &8&l» &7Le mode réseau n'est &epas actif &7sur ce serveur."
-reseau-import: "&7&l« &a&lSH &8&l» &7Import terminé : &a%ajoutes% &7joueur(s) ajouté(s) à la base, &e%deja% &7déjà présent(s)."
-reseau-import-erreur: "&7&l« &c&lSH &8&l» &7Import impossible : &c%erreur%&7."
-reseau-erreur: "&7&l« &c&lSH &8&l» &7Base partagée injoignable : &c%erreur%&7."

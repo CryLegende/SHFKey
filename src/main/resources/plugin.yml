@@ -4,18 +4,12 @@ main: org.Cry_Legende.sHFKey.SHFKey
 api-version: '1.20'
 author: Cry_Legende
 description: Exécute des commandes quand le joueur appuie sur F, selon le monde, la région et la permission.
-softdepend: [WorldGuard, PlaceholderAPI, SHNetwork, ViaVersion]
-# Chargées par Paper dans le classloader du plugin : le serveur n'embarque que les pilotes MySQL et SQLite.
-# Seul le mode réseau (liste en MariaDB) s'en sert.
-libraries:
-  - com.zaxxer:HikariCP:5.1.0
-  - org.mariadb.jdbc:mariadb-java-client:3.4.1
-
+softdepend: [WorldGuard, PlaceholderAPI, ViaVersion]
 commands:
   shfkey:
-    description: Administration de SHFKey (toggle, mode, import, reload, list).
-    usage: /shfkey <toggle|mode|import|reload|list>
-    permission: shfkey.admin.toggle;shfkey.admin.mode;shfkey.admin.import;shfkey.admin.reload;shfkey.admin.list
+    description: Administration de SHFKey (toggle, mode, reload, list).
+    usage: /shfkey <toggle|mode|reload|list>
+    permission: shfkey.admin.toggle;shfkey.admin.mode;shfkey.admin.reload;shfkey.admin.list
 
 permissions:
   shfkey.admin:
@@ -24,7 +18,6 @@ permissions:
     children:
       shfkey.admin.toggle: true
       shfkey.admin.mode: true
-      shfkey.admin.import: true
       shfkey.admin.reload: true
       shfkey.admin.list: true
   shfkey.admin.toggle:
@@ -32,9 +25,6 @@ permissions:
     default: op
   shfkey.admin.mode:
     description: /shfkey mode <joueur> [menu|teleportation|rien|suivant]
-    default: op
-  shfkey.admin.import:
-    description: /shfkey import (avec SHNetwork)
     default: op
   shfkey.admin.reload:
     description: /shfkey reload

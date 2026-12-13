@@ -3,8 +3,7 @@
 #
 # Plugin : la touche F (échange main principale / secondaire) lance des commandes selon la permission, le monde
 # et la région WorldGuard du joueur. La première action dont les conditions sont remplies s'exécute, l'échange
-# vanilla est annulé. Un administrateur peut désactiver SHFKey pour un joueur. Avec SHNetwork, cette liste suit
-# les joueurs d'un serveur à l'autre (voir la section 'reseau' en bas du fichier).
+# vanilla est annulé. Un administrateur peut désactiver SHFKey pour un joueur.
 #
 # Actions (section 'actions', dans l'ordre) :
 #   permission   Permission requise, ou 'none'.
@@ -22,20 +21,15 @@
 #   rien           SHFKey ne fait rien, la touche échange les objets des deux mains comme sans le serveur (= joueur désactivé)
 # Un joueur qui n'a rien choisi reçoit le mode donné par la section 'menu' plus bas.
 #
-# Sur un réseau de serveurs, les actions ne lancent que des commandes : 'is go' est interceptée par le pont
-# SuperiorSkyblock2 (SHSkyBridge), qui envoie le joueur sur le serveur de son île ; 'spawn' ramène au serveur
-# qui héberge le spawn. Rien de plus à régler ici, chaque serveur garde la même liste d'actions.
 #
 # Commandes :
 #   /shfkey toggle <joueur>   Active ou désactive SHFKey pour un joueur (même connecté à un autre serveur).
 #   /shfkey mode <joueur> [menu|teleportation|rien|suivant]
 #                             Montre ou change le mode d'un joueur connecté à ce serveur ; suivant = menu, puis
 #                             teleportation, puis rien.
-#   /shfkey list              Joueurs pour qui SHFKey est désactivé (la base partagée avec SHNetwork, sinon data.yml).
+#   /shfkey list              Joueurs pour qui SHFKey est désactivé (data.yml).
 #   /shfkey reload            Relit config.yml (actions) et messages.yml. Si un fichier est invalide, l'ancienne configuration
-#                             reste active. data.yml, la base et la liste des joueurs désactivés ne sont pas touchés ;
-#                             la section 'reseau' n'est lue qu'au démarrage.
-#   /shfkey import            Mode réseau : reprend data.yml dans la base partagée (une seule fois).
+#                             reste active. data.yml et la liste des joueurs désactivés ne sont pas touchés.
 #   Sans argument, la commande affiche les sous-commandes que l'expéditeur a le droit d'utiliser. Elle marche depuis la console.
 #
 # Permissions :
@@ -44,7 +38,6 @@
 #   shfkey.admin.mode         /shfkey mode (op par défaut).
 #   shfkey.admin.list         /shfkey list (op par défaut).
 #   shfkey.admin.reload       /shfkey reload (op par défaut).
-#   shfkey.admin.import       /shfkey import (op par défaut).
 #
 # Placeholders : %shfkey_is_enabled% = true / false (false = mode rien) ; %shfkey_mode% = menu / teleportation / rien.
 #
@@ -83,20 +76,3 @@ menu:
 
 # Nombre maximal de joueurs affichés par /shfkey list.
 list-max: 50
-
-# Mode réseau. Actif seulement si SHNetwork est installé et 'actif' vaut true : les joueurs pour qui SHFKey est
-# désactivé sont alors dans la base partagée (table shfkey_disabled : une ligne par joueur) et relus à l'arrivée du
-# joueur sur un serveur. Sans SHNetwork, rien de ceci n'est utilisé et la liste reste dans data.yml.
-# Demande un redémarrage.
-reseau:
-  actif: true
-  # Durée maximale, en secondes, pendant laquelle on attend que l'autre serveur ait fini de sauvegarder
-  # le joueur avant de relire son état
-  attente-max-secondes: 10
-  base-de-donnees:
-    url: "jdbc:mariadb://127.0.0.1:3306/minecraft"
-    utilisateur: CHANGE_ME
-    mot-de-passe: CHANGE_ME
-    # Délai maximal de connexion et de réponse de la base, en millisecondes. Une base qui ne répond pas
-    # laisse le joueur avec SHFKey actif.
-    delai-ms: 3000

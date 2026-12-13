@@ -6,7 +6,7 @@
 
     <groupId>org.Cry_Legende</groupId>
     <artifactId>SHFKey</artifactId>
-    <version>1.4</version>
+    <version>1.5.0</version>
     <packaging>jar</packaging>
 
     <name>SHFKey</name>
@@ -109,26 +109,6 @@
             <groupId>com.viaversion</groupId>
             <artifactId>viaversion-api</artifactId>
             <version>5.12.1</version>
-            <scope>provided</scope>
-        </dependency>
-        <!-- Facultatif a l'execution (softdepend) : sans lui, la liste des joueurs desactives reste locale a chaque serveur -->
-        <dependency>
-            <groupId>org.Cry_Legende</groupId>
-            <artifactId>SHNetwork</artifactId>
-            <version>1.0</version>
-            <scope>provided</scope>
-        </dependency>
-        <!-- Charges par Paper (libraries: de plugin.yml) : le serveur n'embarque que les pilotes MySQL et SQLite -->
-        <dependency>
-            <groupId>com.zaxxer</groupId>
-            <artifactId>HikariCP</artifactId>
-            <version>5.1.0</version>
-            <scope>provided</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.mariadb.jdbc</groupId>
-            <artifactId>mariadb-java-client</artifactId>
-            <version>3.4.1</version>
             <scope>provided</scope>
         </dependency>
     </dependencies>
